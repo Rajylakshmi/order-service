@@ -21,13 +21,32 @@ import java.util.List;
 @Schema(description = "Order information")
 public class OrderDTO {
 
-    public OrderDTO(Long id2, String orderNumber2, String userId2, List<OrderItemDTO> itemDTOs, BigDecimal subtotal2,
-			BigDecimal tax2, BigDecimal shippingCost2, BigDecimal discountAmount2, BigDecimal totalAmount2,
-			OrderStatus status2, PaymentStatus paymentStatus2, String shippingAddress2, String billingAddress,
-			LocalDateTime createdAt2, LocalDateTime updatedAt2, LocalDateTime paidAt2, LocalDateTime shippedAt2,
-			LocalDateTime deliveredAt2, LocalDateTime cancelledAt2) {
-		// TODO Auto-generated constructor stub
-	}
+    public OrderDTO(Long id, String orderNumber, String userId, List<OrderItemDTO> items, BigDecimal subtotal,
+   BigDecimal tax, BigDecimal shippingCost, BigDecimal discountAmount, BigDecimal totalAmount,
+   OrderStatus status, PaymentStatus paymentStatus, String shippingAddress, String billingAddress,
+   LocalDateTime createdAt, LocalDateTime updatedAt, LocalDateTime paidAt, LocalDateTime shippedAt,
+   LocalDateTime deliveredAt, LocalDateTime cancelledAt, String razorpayOrderId, String paymentLink) {
+  this.id = id;
+  this.orderNumber = orderNumber;
+  this.userId = userId;
+  this.items = items;
+  this.subtotal = subtotal;
+  this.tax = tax;
+  this.shippingCost = shippingCost;
+  this.discountAmount = discountAmount;
+  this.totalAmount = totalAmount;
+  this.status = status;
+  this.paymentStatus = paymentStatus;
+  this.shippingAddress = shippingAddress;
+  this.createdAt = createdAt;
+  this.updatedAt = updatedAt;
+  this.paidAt = paidAt;
+  this.shippedAt = shippedAt;
+  this.deliveredAt = deliveredAt;
+  this.cancelledAt = cancelledAt;
+  this.razorpayOrderId = razorpayOrderId;
+  this.paymentLink = paymentLink;
+ }
 
 	@Schema(description = "Order ID", example = "1")
     private Long id;
@@ -67,6 +86,12 @@ public class OrderDTO {
 
     @Schema(description = "Payment method", example = "RAZORPAY")
     private String paymentMethod;
+
+    @Schema(description = "Razorpay Order ID", example = "order_SZp5InKQs73jxg")
+    private String razorpayOrderId;
+
+    @Schema(description = "Payment link for completing payment")
+    private String paymentLink;
 
     @Schema(description = "Shipping address", example = "123 Main St, Apt 4B")
     private String shippingAddress;

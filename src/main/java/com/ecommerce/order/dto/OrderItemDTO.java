@@ -17,10 +17,15 @@ import java.time.LocalDateTime;
 @Schema(description = "Order item information")
 public class OrderItemDTO {
 
-    public OrderItemDTO(Long id2, String productId2, String productName2, Integer quantity2, BigDecimal price2,
-			BigDecimal subtotal2) {
-		// TODO Auto-generated constructor stub
-	}
+    public OrderItemDTO(Long id, String productId, String productName, Integer quantity, BigDecimal price,
+   BigDecimal subtotal) {
+  this.id = id;
+  this.productId = productId;
+  this.productName = productName;
+  this.quantity = quantity;
+  this.price = price;
+  this.subtotal = subtotal;
+ }
 
 	@Schema(description = "Order item ID", example = "1")
     private Long id;

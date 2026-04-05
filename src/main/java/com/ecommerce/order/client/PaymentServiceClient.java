@@ -30,7 +30,7 @@ public class PaymentServiceClient {
      */
     @CircuitBreaker(name = "paymentService", fallbackMethod = "initiatePaymentFallback")
     @Retry(name = "paymentService")
-    public PaymentResponse initiatePayment(String orderId, BigDecimal amount, String paymentMethod) {
+    public PaymentResponse initiatePayment(String userId, String orderId, BigDecimal amount, String paymentMethod) {
         log.info("Initiating payment for order: {}, amount: {}", orderId, amount);
         
         Map<String, Object> paymentRequest = Map.of(
@@ -40,7 +40,8 @@ public class PaymentServiceClient {
         );
         
         return webClient.post()
-                .uri("/payments/initiate")
+                .uri("/api/payments/initiate")
+                .header("X-User-Id", userId)
                 .bodyValue(paymentRequest)
                 .retrieve()
                 .bodyToMono(PaymentResponse.class)
@@ -56,7 +57,7 @@ public class PaymentServiceClient {
         log.info("Verifying payment: {}", paymentId);
         
         return webClient.get()
-                .uri("/payments/{paymentId}", paymentId)
+                .uri("/api/payments/{paymentId}", paymentId)
                 .retrieve()
                 .bodyToMono(PaymentResponse.class)
                 .block();
@@ -76,7 +77,7 @@ public class PaymentServiceClient {
         );
         
         return webClient.post()
-                .uri("/payments/{paymentId}/refund", paymentId)
+                .uri("/api/payments/refund")
                 .bodyValue(refundRequest)
                 .retrieve()
                 .bodyToMono(PaymentResponse.class)
@@ -86,7 +87,7 @@ public class PaymentServiceClient {
     /**
      * Fallback for initiate payment
      */
-    private PaymentResponse initiatePaymentFallback(String orderId, BigDecimal amount, String paymentMethod, Exception ex) {
+    private PaymentResponse initiatePaymentFallback(String userId, String orderId, BigDecimal amount, String paymentMethod, Exception ex) {
         log.error("Payment Service unavailable. Cannot initiate payment for order: {}", orderId, ex);
         PaymentResponse response = new PaymentResponse();
         response.setStatus("FAILED");

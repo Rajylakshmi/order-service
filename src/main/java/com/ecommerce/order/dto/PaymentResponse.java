@@ -17,5 +17,7 @@ public class PaymentResponse {
     private String paymentMethod;
     private String transactionId;
     private String message;
+    private String razorpayOrderId;
+    private String razorpayPaymentId;
 }
 

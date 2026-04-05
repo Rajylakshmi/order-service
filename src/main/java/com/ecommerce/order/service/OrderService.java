@@ -44,7 +44,19 @@ public class OrderService {
 
         // Get cart from Cart Service
         CartDTO cart = cartServiceClient.getCart(userId);
+        
+        // Enhanced logging for debugging
+        log.info("Cart retrieved for user {}: {}", userId, cart);
+        if (cart != null) {
+            log.info("Cart details - ID: {}, Items: {}, TotalItems: {}, Active: {}",
+                cart.getId(), cart.getItems(), cart.getTotalItems(), cart.getActive());
+        }
+        
         if (cart == null || cart.getItems() == null || cart.getItems().isEmpty()) {
+            log.error("Cart validation failed - cart: {}, items: {}, isEmpty: {}",
+                cart,
+                cart != null ? cart.getItems() : "null",
+                cart != null && cart.getItems() != null ? cart.getItems().isEmpty() : "N/A");
             throw new OrderProcessingException("Cart is empty. Cannot create order.");
         }
 
@@ -53,10 +65,29 @@ public class OrderService {
         order.setOrderNumber(generateOrderNumber());
         order.setUserId(userId);
         
-        // Set addresses
+        // Set shipping address
         order.setShippingAddress(request.getShippingAddress());
+        order.setShippingCity(request.getShippingCity());
+        order.setShippingState(request.getShippingState());
+        order.setShippingZipCode(request.getShippingZipCode());
+        order.setShippingCountry(request.getShippingCountry());
+        
+        // Set billing address (use shipping if not provided)
         order.setBillingAddress(request.getBillingAddress() != null ?
             request.getBillingAddress() : request.getShippingAddress());
+        order.setBillingCity(request.getBillingCity() != null ?
+            request.getBillingCity() : request.getShippingCity());
+        order.setBillingState(request.getBillingState() != null ?
+            request.getBillingState() : request.getShippingState());
+        order.setBillingZipCode(request.getBillingZipCode() != null ?
+            request.getBillingZipCode() : request.getShippingZipCode());
+        order.setBillingCountry(request.getBillingCountry() != null ?
+            request.getBillingCountry() : request.getShippingCountry());
+        
+        // Set customer contact info
+        order.setCustomerEmail(request.getCustomerEmail());
+        order.setCustomerPhone(request.getCustomerPhone());
+        order.setNotes(request.getNotes());
         
         // Convert cart items to order items
         List<OrderItem> orderItems = cart.getItems().stream()
@@ -94,12 +125,27 @@ public class OrderService {
         // Initiate payment
         try {
             PaymentResponse paymentResponse = paymentServiceClient.initiatePayment(
+                userId,
                 savedOrder.getId().toString(),
                 savedOrder.getTotalAmount(),
                 request.getPaymentMethod()
             );
             
-            if (paymentResponse != null && "SUCCESS".equals(paymentResponse.getStatus())) {
+            if (paymentResponse != null && "PENDING".equals(paymentResponse.getStatus())) {
+                // Payment initiated successfully, waiting for user to complete payment
+                savedOrder.setPaymentStatus(PaymentStatus.PENDING);
+                // Store razorpay order ID for payment completion
+                savedOrder.setPaymentId(paymentResponse.getRazorpayOrderId());
+                // Store payment link URL from the message field
+                savedOrder.setPaymentLink(paymentResponse.getMessage());
+                orderRepository.save(savedOrder);
+                log.info("Payment initiated successfully for order: {}. Razorpay Order ID: {}, Payment Link: {}",
+                    savedOrder.getOrderNumber(), paymentResponse.getRazorpayOrderId(), paymentResponse.getMessage());
+                
+                // Don't clear cart yet - wait for payment completion
+                // Cart will be cleared when payment is verified
+            } else if (paymentResponse != null && "SUCCESS".equals(paymentResponse.getStatus())) {
+                // Payment completed immediately (rare case)
                 savedOrder.setPaymentStatus(PaymentStatus.COMPLETED);
                 savedOrder.setPaidAt(LocalDateTime.now());
                 savedOrder.updateStatus(OrderStatus.CONFIRMED);
@@ -107,11 +153,12 @@ public class OrderService {
                 
                 // Clear cart after successful payment
                 cartServiceClient.clearCart(userId);
-                log.info("Payment successful and cart cleared for order: {}", savedOrder.getOrderNumber());
+                log.info("Payment completed and cart cleared for order: {}", savedOrder.getOrderNumber());
             } else {
                 savedOrder.setPaymentStatus(PaymentStatus.FAILED);
                 orderRepository.save(savedOrder);
-                throw new OrderProcessingException("Payment initiation failed");
+                throw new OrderProcessingException("Payment initiation failed: " +
+                    (paymentResponse != null ? paymentResponse.getMessage() : "Unknown error"));
             }
         } catch (Exception e) {
             log.error("Payment initiation failed for order: {}", savedOrder.getOrderNumber(), e);
@@ -335,6 +382,10 @@ public class OrderService {
                 ))
                 .collect(Collectors.toList());
 
+        // Get payment link from order entity (stored during payment initiation)
+        String paymentLink = order.getPaymentLink();
+        String razorpayOrderId = order.getPaymentId();
+        
         return new OrderDTO(
             order.getId(),
             order.getOrderNumber(),
@@ -354,8 +405,44 @@ public class OrderService {
             order.getPaidAt(),
             order.getShippedAt(),
             order.getDeliveredAt(),
-            order.getCancelledAt()
+            order.getCancelledAt(),
+            order.getPaymentId(), // razorpayOrderId
+            paymentLink
         );
     }
-}
 
+    /**
+     * Handle payment callback from Razorpay
+     * Updates order status when payment is completed
+     */
+    @Transactional
+    public void handlePaymentCallback(String paymentLinkId, String razorpayPaymentId, String signature) {
+        log.info("Processing payment callback for payment link: {}", paymentLinkId);
+        
+        // Find order by payment link ID (stored in paymentId field)
+        Order order = orderRepository.findByPaymentId(paymentLinkId)
+            .orElseThrow(() -> new OrderNotFoundException(
+                "Order not found for payment link: " + paymentLinkId));
+        
+        // Update order payment status
+        order.setPaymentStatus(PaymentStatus.COMPLETED);
+        order.setPaidAt(LocalDateTime.now());
+        order.updateStatus(OrderStatus.CONFIRMED);
+        
+        // Store Razorpay payment ID for reference
+        order.setPaymentMethod("RAZORPAY - " + razorpayPaymentId);
+        
+        orderRepository.save(order);
+        log.info("Order {} payment completed successfully. Razorpay Payment ID: {}",
+                 order.getOrderNumber(), razorpayPaymentId);
+        
+        // Clear user's cart after successful payment
+        try {
+            cartServiceClient.clearCart(order.getUserId());
+            log.info("Cart cleared for user: {}", order.getUserId());
+        } catch (Exception e) {
+            log.error("Failed to clear cart for user: {}", order.getUserId(), e);
+            // Don't fail the payment callback if cart clearing fails
+        }
+    }
+}

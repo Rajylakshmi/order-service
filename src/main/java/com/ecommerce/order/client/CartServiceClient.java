@@ -28,14 +28,22 @@ public class CartServiceClient {
     @CircuitBreaker(name = "cartService", fallbackMethod = "getCartFallback")
     @Retry(name = "cartService")
     public CartDTO getCart(String userId) {
-        log.info("Fetching cart for user: {}", userId);
+        log.info("Fetching cart for user: {} from cart-service", userId);
         
-        return webClient.get()
-                .uri("/cart")
-                .header("X-User-Id", userId)
-                .retrieve()
-                .bodyToMono(CartDTO.class)
-                .block();
+        try {
+            CartDTO cart = webClient.get()
+                    .uri("/cart")
+                    .header("X-User-Id", userId)
+                    .retrieve()
+                    .bodyToMono(CartDTO.class)
+                    .block();
+            
+            log.info("Cart retrieved successfully for user {}: {}", userId, cart);
+            return cart;
+        } catch (Exception e) {
+            log.error("Error fetching cart for user {}: {}", userId, e.getMessage(), e);
+            throw e;
+        }
     }
 
     /**

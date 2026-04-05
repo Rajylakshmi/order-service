@@ -62,6 +62,8 @@ public class Order {
     private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
     private String paymentId;
+    
+    private String paymentLink; // Razorpay payment link URL
 
     private String paymentMethod;
 

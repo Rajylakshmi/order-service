@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * Cart Item DTO for Cart Service integration
@@ -13,7 +14,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CartItemDTO {
-    private Long id;
+    private String id;  // Changed from Long to String to match Cart Service
     private String productId;
     private String productName;
     private BigDecimal price;
@@ -21,5 +22,7 @@ public class CartItemDTO {
     private BigDecimal subtotal;
     private String imageUrl;
     private String categoryName;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }
 

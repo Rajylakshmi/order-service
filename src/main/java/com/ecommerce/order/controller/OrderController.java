@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.*;
  * REST controller for order operations
  */
 @RestController
-@RequestMapping("/api/orders")
+@RequestMapping("/orders")
 @RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Order Management", description = "APIs for managing orders")
